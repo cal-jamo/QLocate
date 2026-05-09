@@ -6,6 +6,14 @@
 }
 
 @layer base {
+  :root {
+    --page-bg: #0a0a0f;
+    --panel-bg: #111118;
+    --panel-surface: #0c0c14;
+    --panel-border: #1e1e2e;
+    --surface-deep: #08080f;
+  }
+
   body {
     font-family: var(--font-sans);
   }

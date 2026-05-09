@@ -1,6 +1,6 @@
 import { useState, type FormEvent, useEffect, useRef, useCallback } from 'react';
 import { FolderGit2, Play, Loader2, Search } from 'lucide-react';
-import type { ScanStatus } from '../hooks/useScanStream';
+import type { ScanStatus } from '../../types/scan';
 
 interface RepoResult {
   fullName: string;
@@ -24,7 +24,7 @@ async function fetchRepoResults(query: string): Promise<RepoResult[]> {
   return data.items ?? [];
 }
 
-export default function RepoSelector({ status, onScan }: RepoSelectorProps) {
+export function RepoSelector({ status, onScan }: RepoSelectorProps) {
   const [repo, setRepo] = useState('cal-jamo/vulnerable-enterprise-api');
   const [results, setResults] = useState<RepoResult[]>([]);
   const [dropdownOpen, setDropdownOpen] = useState(false);
@@ -85,8 +85,7 @@ export default function RepoSelector({ status, onScan }: RepoSelectorProps) {
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
     setDropdownOpen(false);
-    const trimmed = repo.trim();
-    onScan(trimmed || undefined);
+    onScan(repo.trim() || undefined);
   };
 
   const pickResult = (fullName: string) => {
@@ -146,18 +145,18 @@ export default function RepoSelector({ status, onScan }: RepoSelectorProps) {
             disabled={isRunning}
             aria-autocomplete="list"
             aria-expanded={dropdownOpen}
-            className="w-full rounded-lg border border-[#1e1e2e] bg-[#0c0c14] py-2.5 pl-10 pr-11 font-mono text-sm text-zinc-200 placeholder-zinc-600 outline-none ring-1 ring-white/5 transition-all focus:border-cyan-500/40 focus:ring-cyan-500/20 disabled:opacity-50"
+            className="w-full rounded-lg border border-[--panel-border] bg-[--panel-surface] py-2.5 pl-10 pr-11 font-mono text-sm text-zinc-200 placeholder-zinc-600 outline-none ring-1 ring-white/5 transition-all focus:border-cyan-500/40 focus:ring-cyan-500/20 disabled:opacity-50"
           />
 
           {dropdownOpen && (
             <div
-              className="absolute left-0 right-0 top-full z-50 mt-1 max-h-72 overflow-y-auto rounded-lg border border-[#1e1e2e] bg-[#0c0c14] py-1 shadow-xl shadow-black/40 ring-1 ring-white/5"
+              className="absolute left-0 right-0 top-full z-50 mt-1 max-h-72 overflow-y-auto rounded-lg border border-[--panel-border] bg-[--panel-surface] py-1 shadow-xl shadow-black/40 ring-1 ring-white/5"
               onMouseDown={(e) => e.preventDefault()}
             >
               {searchLoading && (
                 <div className="flex items-center gap-2 px-3 py-3 text-xs text-zinc-500">
                   <Loader2 className="h-4 w-4 animate-spin" />
-                  Searching…
+                  Searching...
                 </div>
               )}
               {!searchLoading && searchError && (
@@ -184,7 +183,7 @@ export default function RepoSelector({ status, onScan }: RepoSelectorProps) {
                     <span className="font-mono text-zinc-200">{r.fullName}</span>
                     <span className="line-clamp-1 text-xs text-zinc-500">
                       {r.description ||
-                        `${r.language ? `${r.language} · ` : ''}${r.stars.toLocaleString()} ★`}
+                        `${r.language ? `${r.language} \u00b7 ` : ''}${r.stars.toLocaleString()} \u2605`}
                     </span>
                   </button>
                 ))}
@@ -196,16 +195,12 @@ export default function RepoSelector({ status, onScan }: RepoSelectorProps) {
           disabled={isRunning}
           className="flex shrink-0 items-center justify-center gap-2 rounded-lg bg-cyan-500/10 px-5 py-2.5 text-sm font-medium text-cyan-400 transition-all hover:bg-cyan-500/20 disabled:cursor-not-allowed disabled:opacity-50 sm:min-w-[8.5rem]"
         >
-          {isRunning ? (
-            <Loader2 className="h-4 w-4 animate-spin" />
-          ) : (
-            <Play className="h-4 w-4" />
-          )}
+          {isRunning ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}
           {isRunning ? 'Scanning...' : status === 'done' ? 'Re-scan' : 'Run Scan'}
         </button>
       </form>
       <p className="text-xs text-zinc-600">
-        Search uses GitHub&apos;s repo search on the server (authenticated). Focus the field for your
+        Search uses GitHub's repo search on the server (authenticated). Focus the field for your
         recent repos; type 2+ characters to search. Arrow keys / Enter selects a hit.
       </p>
     </div>

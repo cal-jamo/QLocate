@@ -1,22 +1,28 @@
 import { useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import type { LogEntry, ScanStatus } from '../hooks/useScanStream';
+import type { LogEntry, ScanStatus } from '../../types/scan';
+
+const MODULE_COLORS: Record<string, string> = {
+  FLAG: 'text-red-400',
+  AUDITOR: 'text-blue-400',
+  'AI-SCAN': 'text-blue-400',
+  HYBRID: 'text-blue-400',
+  UPGRADER: 'text-violet-400',
+  'PR-GEN': 'text-emerald-400',
+  PIPELINE: 'text-cyan-400',
+  SYSTEM: 'text-zinc-400',
+};
 
 function getLogColor(entry: LogEntry): string {
-  if (entry.module.trim() === 'FLAG') return 'text-red-400';
-  if (entry.module.trim() === 'AUDITOR') return 'text-blue-400';
-  if (entry.module.trim() === 'UPGRADER') return 'text-violet-400';
-  if (entry.module.trim() === 'PR-GEN') return 'text-emerald-400';
-  if (entry.module.trim() === 'PIPELINE') return 'text-cyan-400';
-  return 'text-zinc-400';
+  return MODULE_COLORS[entry.module.trim()] ?? 'text-zinc-400';
 }
 
-interface AgentTraceLogProps {
+interface TraceLogProps {
   logs: LogEntry[];
   status: ScanStatus;
 }
 
-export default function AgentTraceLog({ logs, status }: AgentTraceLogProps) {
+export function TraceLog({ logs, status }: TraceLogProps) {
   const bottomRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -24,9 +30,9 @@ export default function AgentTraceLog({ logs, status }: AgentTraceLogProps) {
   }, [logs.length]);
 
   return (
-    <div className="overflow-hidden rounded-xl border border-[#1e1e2e] bg-[#0c0c14] ring-1 ring-white/5">
-      {/* Terminal title bar */}
-      <div className="flex items-center justify-between border-b border-[#1e1e2e] px-4 py-3">
+    <div className="overflow-hidden rounded-xl border border-[--panel-border] bg-[--panel-surface] ring-1 ring-white/5">
+      {/* Title bar */}
+      <div className="flex items-center justify-between border-b border-[--panel-border] px-4 py-3">
         <div className="flex items-center gap-3">
           <div className="flex gap-1.5">
             <span className="h-3 w-3 rounded-full bg-red-500/80" />
@@ -34,7 +40,7 @@ export default function AgentTraceLog({ logs, status }: AgentTraceLogProps) {
             <span className="h-3 w-3 rounded-full bg-green-500/80" />
           </div>
           <span className="text-sm font-medium text-zinc-400">
-            Q-Day Auditor — Live Trace
+            QLocate — Live Trace
           </span>
         </div>
         <div className="flex items-center gap-3">
@@ -53,7 +59,7 @@ export default function AgentTraceLog({ logs, status }: AgentTraceLogProps) {
         </div>
       </div>
 
-      {/* Terminal body */}
+      {/* Body */}
       <div className="h-[420px] overflow-y-auto p-4 font-mono text-sm leading-relaxed">
         {status === 'idle' && logs.length === 0 && (
           <div className="flex h-full items-center justify-center text-zinc-600">

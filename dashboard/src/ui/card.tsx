@@ -32,16 +32,12 @@ const VARIANT_STYLES: Record<CardVariant, { icon: string; value: string; glow: s
   },
 };
 
-export default function MetricCard({ title, value, icon: Icon, variant = 'default' }: MetricCardProps) {
+export function MetricCard({ title, value, icon: Icon, variant = 'default' }: MetricCardProps) {
   const styles = VARIANT_STYLES[variant];
 
   return (
     <div
-      className={`
-        rounded-xl border border-[#1e1e2e] bg-[#111118] p-6
-        ring-1 ring-white/5 transition-all duration-300
-        ${styles.glow}
-      `}
+      className={`rounded-xl border border-[--panel-border] bg-[--panel-bg] p-6 ring-1 ring-white/5 transition-all duration-300 ${styles.glow}`}
     >
       <div className="flex items-center justify-between">
         <p className="text-sm font-medium text-zinc-400">{title}</p>
