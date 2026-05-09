@@ -126,7 +126,7 @@ export function RepoSelector({ status, onScan }: RepoSelectorProps) {
   };
 
   return (
-    <div className="space-y-2">
+    <div className="relative z-10 space-y-2">
       <form onSubmit={handleSubmit} className="flex flex-col gap-3 sm:flex-row sm:items-center">
         <div className="relative min-w-0 flex-1">
           <FolderGit2 className="pointer-events-none absolute left-3 top-1/2 z-10 h-4 w-4 -translate-y-1/2 text-zinc-500" />
@@ -150,7 +150,7 @@ export function RepoSelector({ status, onScan }: RepoSelectorProps) {
 
           {dropdownOpen && (
             <div
-              className="absolute left-0 right-0 top-full z-50 mt-1 max-h-72 overflow-y-auto rounded-lg border border-[--panel-border] bg-[--panel-surface] py-1 shadow-xl shadow-black/40 ring-1 ring-white/5"
+              className="absolute left-0 right-0 top-full z-50 mt-1 max-h-72 overflow-y-auto rounded-lg border border-[--panel-border] bg-[#111122] py-1 shadow-2xl shadow-black/60 ring-1 ring-white/10 backdrop-blur-none"
               onMouseDown={(e) => e.preventDefault()}
             >
               {searchLoading && (

@@ -16,7 +16,7 @@ import type { IPRGenerator as IPRGen } from './core/interfaces.js';
 import type { RepoTarget } from './core/types.js';
 
 const PORT = parseInt(process.env.PORT ?? '3100', 10);
-const LOCAL_TARGET = path.resolve(process.env.SCAN_TARGET ?? './target-repo');
+const LOCAL_TARGET = path.resolve(process.env.SCAN_TARGET ?? './vulnerable-enterprise-api-main');
 const providerName = (process.env.LLM_PROVIDER ?? 'mock') as ProviderName;
 const GITHUB_TOKEN = process.env.GITHUB_TOKEN;
 
@@ -54,8 +54,9 @@ app.get('/api/github/repo-search', async (req, res) => {
       return;
     }
 
-    const slashRepo = /^([^\s/]+)\/([^\s/]+)$/u;
-    const searchQ = slashRepo.test(q) ? `repo:${q.replace(/^\s+|\s+$/u, '')}` : q;
+    const slashRepo = /^([^\s/]+)\/([^\s/]*)$/u;
+    const match = slashRepo.exec(q);
+    const searchQ = match ? `${match[2]} in:name user:${match[1]}` : q;
 
     const { data } = await octokit.rest.search.repos({
       q: searchQ,

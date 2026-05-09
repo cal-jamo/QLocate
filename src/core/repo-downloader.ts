@@ -16,12 +16,20 @@ export async function downloadRepo(
 ): Promise<string> {
   const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), `qlocate-${owner}-${repo}-`));
 
-  logger.info('SYSTEM', `Downloading ${owner}/${repo} to ${tmpDir}...`);
+  // Resolve the real-time SHA (bypasses GitHub's CDN tarball cache)
+  const { data: refData } = await octokit.git.getRef({
+    owner,
+    repo,
+    ref: 'heads/main',
+  });
+  const latestSha = refData.object.sha;
+
+  logger.info('SYSTEM', `Downloading ${owner}/${repo}@${latestSha.slice(0, 7)} to ${tmpDir}...`);
 
   const { url } = await octokit.repos.downloadTarballArchive({
     owner,
     repo,
-    ref: 'HEAD',
+    ref: latestSha,
   });
 
   const response = await fetch(url as string);
@@ -36,7 +44,7 @@ export async function downloadRepo(
   await extract({ file: tarPath, cwd: tmpDir, strip: 1 });
   await fs.unlink(tarPath);
 
-  logger.success('SYSTEM', `Downloaded ${owner}/${repo}`);
+  logger.success('SYSTEM', `Downloaded ${owner}/${repo}@${latestSha.slice(0, 7)}`);
   return tmpDir;
 }
 

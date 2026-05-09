@@ -31,7 +31,18 @@ export function createLLMProvider(
     return provider;
   }
 
-  // Auto-detect from env
+  // Auto-detect: respect LLM_PROVIDER env var first, then scan for keys
+  const envProvider = process.env.LLM_PROVIDER as ProviderName | undefined;
+  if (envProvider && envProvider !== 'mock' && PROVIDER_ENV_KEYS[envProvider]) {
+    const envKey = PROVIDER_ENV_KEYS[envProvider];
+    const apiKey = process.env[envKey];
+    if (apiKey) {
+      const provider = buildProvider(envProvider, apiKey);
+      logger.info('SYSTEM', `Using ${provider.name} (LLM_PROVIDER=${envProvider})`);
+      return provider;
+    }
+  }
+
   for (const [name, envKey] of Object.entries(PROVIDER_ENV_KEYS)) {
     const apiKey = process.env[envKey];
     if (apiKey) {

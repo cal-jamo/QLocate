@@ -3,6 +3,17 @@ import type { IUpgrader, ILLMProvider, IFileSystem } from '../core/interfaces.js
 import type { Finding, PatchedFile } from '../core/types.js';
 import { Logger } from '../core/logger.js';
 
+const DEPENDENT_SYSTEM_PROMPT = `You are a Post-Quantum Cryptography migration engineer. A dependency of this file has been rewritten from RSA to ML-KEM/ML-DSA. You must update this file to use the new API.
+
+The dependency's new exports use Uint8Array keys (not PEM strings), ML-KEM encapsulate/decapsulate (not encrypt/decrypt), and ML-DSA sign/verify. The function signatures may have changed.
+
+CRITICAL RULES:
+1. Return ONLY the complete rewritten TypeScript source code.
+2. Do NOT include markdown fences, explanations, or commentary.
+3. Update imports, type annotations, and function calls to match the new dependency API.
+4. If the file passes data between the old RSA functions and other code, adapt the data flow (Buffer vs Uint8Array, PEM string vs raw key bytes, etc.).
+5. Preserve the file's express routes and overall structure.`;
+
 const SYSTEM_PROMPT = `You are a Post-Quantum Cryptography migration engineer. Your job is to rewrite TypeScript source files that use legacy RSA cryptography to use the NIST FIPS 203 (ML-KEM) and FIPS 204 (ML-DSA) standards instead.
 
 TARGET LIBRARY: @noble/post-quantum (npm)
@@ -103,8 +114,80 @@ export class Upgrader implements IUpgrader {
       });
     }
 
+    // Phase 2: Find and rewrite files that IMPORT from patched files (dependents)
+    const dependentPatches = await this.upgradeDependents(patches);
+    patches.push(...dependentPatches);
+
     this.logger.success('UPGRADER', `All ${patches.length} file(s) rewritten successfully`);
     return patches;
+  }
+
+  private async upgradeDependents(primaryPatches: PatchedFile[]): Promise<PatchedFile[]> {
+    const patchedFileNames = new Set(primaryPatches.map((p) => p.filePath));
+    const allFiles = await this.fs.glob('**/*.ts', this.repoBasePath);
+    const dependents: PatchedFile[] = [];
+
+    for (const relPath of allFiles) {
+      if (patchedFileNames.has(relPath)) continue;
+
+      const absPath = path.resolve(this.repoBasePath, relPath);
+      let source: string;
+      try {
+        source = await this.fs.readFile(absPath);
+      } catch {
+        continue;
+      }
+
+      const importsPatchedFile = primaryPatches.some((p) => {
+        const baseName = p.filePath.replace(/\.ts$/, '').replace(/\.js$/, '');
+        const shortName = path.basename(baseName);
+        return source.includes(shortName);
+      });
+
+      if (!importsPatchedFile) continue;
+
+      this.logger.info('UPGRADER', `Dependent file detected: ${relPath} (imports patched module)`);
+
+      const referencedPatch = primaryPatches.find((p) => {
+        const baseName = p.filePath.replace(/\.ts$/, '').replace(/\.js$/, '');
+        const shortName = path.basename(baseName);
+        return source.includes(shortName);
+      })!;
+
+      const prompt = this.buildDependentPrompt(relPath, source, referencedPatch);
+      this.logger.info('UPGRADER', `Sending dependent rewrite prompt for ${relPath}...`);
+
+      const patchedSource = await this.llm.complete(DEPENDENT_SYSTEM_PROMPT, prompt);
+      this.logger.success('UPGRADER', `✓ ${relPath} updated to use new PQC API`);
+
+      dependents.push({
+        filePath: relPath,
+        originalSource: source,
+        patchedSource,
+        findings: [],
+      });
+    }
+
+    if (dependents.length > 0) {
+      this.logger.info('UPGRADER', `Rewrote ${dependents.length} dependent file(s) to match new API`);
+    }
+
+    return dependents;
+  }
+
+  private buildDependentPrompt(filePath: string, source: string, dependency: PatchedFile): string {
+    return `The following file imports from "${dependency.filePath}" which has been migrated from RSA to ML-KEM/ML-DSA.
+
+FILE TO UPDATE: ${filePath}
+
+ORIGINAL SOURCE:
+${source}
+
+THE DEPENDENCY'S NEW SOURCE (after PQC migration):
+${dependency.patchedSource}
+
+Update this file so it correctly uses the dependency's new API. The function names/signatures may have changed.
+Return ONLY the complete rewritten source code. No markdown, no explanations.`;
   }
 
   private groupByFile(findings: Finding[]): Record<string, Finding[]> {

@@ -8,7 +8,9 @@
     "dev": "node --env-file=.env --import=tsx/esm src/index.ts",
     "serve": "node --env-file=.env --import=tsx/esm src/server.ts",
     "build": "tsc",
-    "scan": "node --env-file=.env --import=tsx/esm src/index.ts --target ./target-repo"
+    "scan": "node --env-file=.env --import=tsx/esm src/index.ts --target ./target-repo",
+    "test": "vitest run",
+    "test:watch": "vitest"
   },
   "keywords": [],
   "author": "",
@@ -36,8 +38,10 @@
     "@types/react-dom": "^19.2.3",
     "@types/tar": "^6.1.13",
     "@vitejs/plugin-react": "^6.0.1",
+    "minimatch": "^10.2.5",
     "tsx": "^4.21.0",
     "typescript": "^6.0.3",
-    "vite": "^8.0.11"
+    "vite": "^8.0.11",
+    "vitest": "^4.1.5"
   }
 }

@@ -33,22 +33,22 @@ export function FindingRow({ finding: f, open, onToggle }: FindingRowProps) {
 
       <Accordion open={open}>
         <div className="space-y-3 px-4 pb-3 pt-1 text-sm leading-relaxed text-zinc-400">
-          <p>
-            <span className="text-zinc-500">PQ migration rationale: </span>
-            {explainFinding(f)}
-          </p>
           {f.aiReason && (
-            <p className="flex gap-2 rounded-lg border border-violet-500/15 bg-violet-500/5 p-3 text-xs text-violet-100/95">
+            <div className="flex gap-2.5 rounded-lg border border-violet-500/15 bg-violet-500/5 p-3">
               <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-violet-400" />
-              <span>
-                <span className="font-medium text-violet-300">LLM note: </span>
-                {f.aiReason}
-              </span>
-            </p>
+              <div className="space-y-1 text-xs text-violet-100/95">
+                <p className="font-medium text-violet-300">Why this was flagged</p>
+                <p>{f.aiReason}</p>
+              </div>
+            </div>
           )}
+          <div className="rounded-lg border border-cyan-500/10 bg-cyan-500/5 p-3">
+            <p className="mb-1 text-xs font-medium text-cyan-300">Migration rationale</p>
+            <p className="text-xs text-cyan-100/80">{explainFinding(f)}</p>
+          </div>
           <div>
             <p className="mb-1 text-xs font-medium uppercase tracking-wide text-zinc-600">
-              Code snippet
+              Vulnerable code
             </p>
             <pre className="overflow-x-auto rounded-lg border border-[--panel-border] bg-black/30 p-2 font-mono text-xs text-zinc-300 whitespace-pre-wrap">
               {f.codeSnippet}
@@ -57,7 +57,7 @@ export function FindingRow({ finding: f, open, onToggle }: FindingRowProps) {
           {f.contextBlock && f.contextBlock !== f.codeSnippet && (
             <div>
               <p className="mb-1 text-xs font-medium uppercase tracking-wide text-zinc-600">
-                Context block
+                Surrounding context
               </p>
               <pre className="max-h-48 overflow-auto rounded-lg border border-[--panel-border] bg-black/30 p-2 font-mono text-[11px] text-zinc-400 whitespace-pre-wrap">
                 {f.contextBlock}

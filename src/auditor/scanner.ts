@@ -80,6 +80,7 @@ export class CryptoAuditor implements IAuditor {
           codeSnippet: node.getText(),
           contextBlock: extractContextBlock(node),
           detectedBy: 'ts-morph',
+          aiReason: pattern.reason,
         };
 
         findings.push(finding);

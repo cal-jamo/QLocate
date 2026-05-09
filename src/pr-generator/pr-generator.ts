@@ -24,31 +24,61 @@ export class PRGenerator implements IPRGenerator {
     });
     const baseSha = refData.object.sha;
 
-    // Create the new branch
+    // Build a single atomic commit with ALL patched files + dependency update
+    this.logger.info('PR-GEN', `Building atomic commit for ${patches.length} patched file(s)...`);
+
+    const treeItems: { path: string; mode: '100644'; type: 'blob'; content: string }[] = [];
+
+    for (const patch of patches) {
+      this.logger.info('PR-GEN', `  + ${patch.filePath}`);
+      treeItems.push({
+        path: patch.filePath,
+        mode: '100644',
+        type: 'blob',
+        content: patch.patchedSource,
+      });
+    }
+
+    // Also add @noble/post-quantum to package.json
+    const updatedPkg = await this.getUpdatedPackageJson(owner, repoName, baseSha);
+    if (updatedPkg) {
+      this.logger.info('PR-GEN', '  + package.json (add @noble/post-quantum, @noble/ciphers)');
+      treeItems.push({
+        path: 'package.json',
+        mode: '100644',
+        type: 'blob',
+        content: updatedPkg,
+      });
+    }
+
+    // Create tree
+    const { data: newTree } = await this.octokit.git.createTree({
+      owner,
+      repo: repoName,
+      base_tree: baseSha,
+      tree: treeItems,
+    });
+
+    // Create commit
+    const totalFindings = patches.reduce((s, p) => s + p.findings.length, 0);
+    const { data: newCommit } = await this.octokit.git.createCommit({
+      owner,
+      repo: repoName,
+      message: `refactor: migrate ${patches.length} file(s) from RSA to ML-KEM-768 (FIPS 203)\n\nReplaces ${totalFindings} legacy crypto usage(s) with NIST FIPS 203/204 compliant alternatives.\n\nFiles changed:\n${patches.map((p) => `  - ${p.filePath}`).join('\n')}`,
+      tree: newTree.sha,
+      parents: [baseSha],
+    });
+
+    // Create the branch pointing at the new commit
     this.logger.info('PR-GEN', `Creating branch: ${branchName}`);
     await this.octokit.git.createRef({
       owner,
       repo: repoName,
       ref: `refs/heads/${branchName}`,
-      sha: baseSha,
+      sha: newCommit.sha,
     });
 
-    // Commit each patched file
-    for (const patch of patches) {
-      this.logger.info('PR-GEN', `Committing patched ${patch.filePath}...`);
-      await this.commitFile(
-        owner,
-        repoName,
-        branchName,
-        patch.filePath,
-        patch.patchedSource,
-        `refactor: migrate ${patch.filePath} from RSA to ML-KEM-768\n\nReplaces ${patch.findings.length} legacy crypto usage(s) with NIST FIPS 203/204 compliant alternatives.`,
-      );
-    }
-
-    // Add @noble/post-quantum to package.json
-    this.logger.info('PR-GEN', 'Adding @noble/post-quantum to package.json dependencies...');
-    await this.addDependency(owner, repoName, branchName);
+    this.logger.success('PR-GEN', `Atomic commit ${newCommit.sha.slice(0, 7)} with ${treeItems.length} file(s)`);
 
     // Open the PR
     this.logger.info('PR-GEN', 'Opening Security Remediation PR...');
@@ -67,50 +97,20 @@ export class PRGenerator implements IPRGenerator {
     return pr.html_url;
   }
 
-  private async commitFile(
+  private async getUpdatedPackageJson(
     owner: string,
     repo: string,
-    branch: string,
-    filePath: string,
-    content: string,
-    message: string,
-  ): Promise<void> {
-    let existingSha: string | undefined;
-    try {
-      const { data } = await this.octokit.repos.getContent({
-        owner,
-        repo,
-        path: filePath,
-        ref: branch,
-      });
-      if (!Array.isArray(data) && data.type === 'file') {
-        existingSha = data.sha;
-      }
-    } catch {
-      // File doesn't exist yet — will be created
-    }
-
-    await this.octokit.repos.createOrUpdateFileContents({
-      owner,
-      repo,
-      path: filePath,
-      message,
-      content: Buffer.from(content, 'utf-8').toString('base64'),
-      branch,
-      ...(existingSha ? { sha: existingSha } : {}),
-    });
-  }
-
-  private async addDependency(owner: string, repo: string, branch: string): Promise<void> {
+    ref: string,
+  ): Promise<string | null> {
     try {
       const { data } = await this.octokit.repos.getContent({
         owner,
         repo,
         path: 'package.json',
-        ref: branch,
+        ref,
       });
 
-      if (Array.isArray(data) || data.type !== 'file') return;
+      if (Array.isArray(data) || data.type !== 'file') return null;
 
       const pkgContent = Buffer.from(data.content, 'base64').toString('utf-8');
       const pkg = JSON.parse(pkgContent);
@@ -119,19 +119,10 @@ export class PRGenerator implements IPRGenerator {
       pkg.dependencies['@noble/post-quantum'] = '^0.6.1';
       pkg.dependencies['@noble/ciphers'] = '^1.2.1';
 
-      const updatedContent = JSON.stringify(pkg, null, 2) + '\n';
-
-      await this.octokit.repos.createOrUpdateFileContents({
-        owner,
-        repo,
-        path: 'package.json',
-        message: 'chore: add @noble/post-quantum and @noble/ciphers dependencies',
-        content: Buffer.from(updatedContent, 'utf-8').toString('base64'),
-        branch,
-        sha: data.sha,
-      });
+      return JSON.stringify(pkg, null, 2) + '\n';
     } catch (err) {
-      this.logger.warn('PR-GEN', `Could not update package.json: ${err}`);
+      this.logger.warn('PR-GEN', `Could not read package.json: ${err}`);
+      return null;
     }
   }
 

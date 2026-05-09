@@ -12,41 +12,48 @@ export function detectorLabel(d: FindingDetector): string {
   return 'LLM deep scan';
 }
 
+const MIGRATION_TARGETS: Record<string, string> = {
+  'key-generation': 'ML-KEM-768 keygen (FIPS 203) — lattice-based key encapsulation',
+  encryption: 'ML-KEM-768 encapsulate + AES-256-GCM for data encryption',
+  decryption: 'ML-KEM-768 decapsulate + AES-256-GCM for data decryption',
+  signing: 'ML-DSA-65 sign (FIPS 204) — lattice-based digital signatures',
+  verification: 'ML-DSA-65 verify (FIPS 204)',
+};
+
 export function explainFinding(f: FindingDetailDTO): string {
   const algo = f.legacyAlgorithm.toLowerCase();
-  const bits: string[] = [];
+  const parts: string[] = [];
 
-  if (/rsa|oaep|pkcs/i.test(algo) || f.category === 'encryption' || f.category === 'decryption') {
-    bits.push(
-      'RSA-style public-key encryption does not provide long-term confidentiality against a cryptanalytically relevant quantum computer.',
+  if (/rsa|oaep|pkcs/i.test(algo) && (f.category === 'encryption' || f.category === 'decryption')) {
+    parts.push(
+      `${f.legacyAlgorithm} relies on the hardness of integer factorization, which is efficiently broken by Shor's algorithm. Data encrypted today can be harvested and decrypted once a cryptanalytically relevant quantum computer (CRQC) exists.`,
     );
-  }
-  if (/sign|verify|rsa-sha|ecdsa|dsa/i.test(algo) || f.category === 'signing' || f.category === 'verification') {
-    bits.push(
-      "Classical digital signature schemes like RSA/ECDSA/DSA are not aligned with NIST\u2019s post-quantum signature standards.",
+  } else if (/rsa|oaep|pkcs/i.test(algo) && f.category === 'key-generation') {
+    parts.push(
+      `Generating ${f.legacyAlgorithm} keys anchors this system to a factoring-based scheme. NIST's PQ transition timeline (IR 8547) requires agencies and high-value targets to migrate away from RSA by 2035.`,
     );
-  }
-  if (f.category === 'key-generation' && /rsa|dsa|ecdsa|ecdh/i.test(algo)) {
-    bits.push(
-      'Key generation for these classical schemes anchors the service to algorithms that are phased out in PQ migration roadmaps.',
+  } else if (/sign|verify|rsa-sha|ecdsa|dsa/i.test(algo) || f.category === 'signing' || f.category === 'verification') {
+    parts.push(
+      `${f.legacyAlgorithm} digital signatures can be forged by a quantum adversary running Shor's algorithm against the underlying asymmetric keys. This breaks authentication and non-repudiation guarantees.`,
     );
-  }
-  if (/3des|triple|des|rc4|md5|sha-1|ecb/i.test(algo)) {
-    bits.push(
-      'This construction uses legacy symmetric or hash choices that are inconsistent with modern PQ-hardening baselines.',
+  } else if (/3des|triple|des|rc4|md5|sha-1|ecb/i.test(algo)) {
+    parts.push(
+      `${f.legacyAlgorithm} is a deprecated construction with known classical weaknesses. While not directly quantum-vulnerable in the same way as RSA, it falls below the security floor required by modern PQ-hardened baselines.`,
     );
-  }
-  if (/ecdh|diffie|dh\b/i.test(algo)) {
-    bits.push(
-      'Finite-field or classical elliptic-curve key agreement is being replaced by KEM-centric designs (for example ML-KEM) in PQ programs.',
+  } else if (/ecdh|diffie|dh\b/i.test(algo)) {
+    parts.push(
+      `Classical ${f.legacyAlgorithm} key agreement relies on the discrete logarithm problem, broken by quantum algorithms. Replace with KEM-based key establishment (ML-KEM).`,
     );
-  }
-
-  if (bits.length === 0) {
-    bits.push(
-      `Flagged under ${f.category.replace(/-/g, ' ')} \u2014 this pattern commonly requires review for post-quantum migration readiness.`,
+  } else {
+    parts.push(
+      `${f.legacyAlgorithm} (${f.category.replace(/-/g, ' ')}) is flagged as quantum-vulnerable and requires review for post-quantum migration readiness.`,
     );
   }
 
-  return bits.join(' ');
+  const target = MIGRATION_TARGETS[f.category];
+  if (target) {
+    parts.push(`Recommended replacement: ${target}.`);
+  }
+
+  return parts.join(' ');
 }
