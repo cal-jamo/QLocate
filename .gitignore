@@ -1,0 +1,30 @@
+# Secrets — never commit
+.env
+.env.*
+!.env.example
+
+# Dependencies & build output
+node_modules/
+dist/
+build/
+*.tsbuildinfo
+
+# Vite / frontend
+dashboard/node_modules/
+dashboard/dist/
+.vite/
+
+# Logs & temp
+*.log
+npm-debug.log*
+.DS_Store
+*.tmp
+*.temp
+.cache/
+
+# Coverage & tooling
+coverage/
+.idea/
+
+# Local scratch / downloaded repos (optional; remove if you want these tracked)
+# tmp/
